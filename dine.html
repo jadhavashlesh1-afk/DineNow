@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DineNow — Restaurant Reservations (Demo)</title>
+  <style>
+    /* Simple modern UI, responsive */
+    :root{
+      --bg:#f6f7fb; --card:#ffffff; --accent:#0b6efd; --muted:#6b7280;
+      --success:#16a34a; --danger:#dc2626; --glass: rgba(255,255,255,0.6);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,var(--bg),#eef2ff);color:#0f172a;min-height:100vh}
+    header{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;background:transparent}
+    .logo{display:flex;align-items:center;gap:12px}
+    .logo .mark{width:44px;height:44px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}
+    .container{max-width:1100px;margin:18px auto;padding:0 18px}
+    .search-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+    .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 20px rgba(11,107,237,0.06);flex:1}
+    input[type="search"], select, input[type="number"], textarea{
+      width:100%;padding:10px 12px;border-radius:8px;border:1px solid #e6e9ef;outline:none;font-size:14px
+    }
+    .left{flex:1;min-width:260px}
+    .right{width:360px;min-width:260px}
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:16px}
+    @media (max-width:900px){.grid{grid-template-columns:1fr;}.right{width:100%}}
+    .list{display:flex;flex-direction:column;gap:12px}
+    .rest-item{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:10px;border:1px solid #eef2ff}
+    .rest-item img{width:94px;height:74px;border-radius:8px;object-fit:cover}
+    .rest-meta{flex:1}
+    .rest-meta h3{margin:0;font-size:16px}
+    .meta-line{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px;margin-top:6px}
+    .tag{background:#f1f5f9;border-radius:999px;padding:6px 10px;font-size:12px;color:#0f172a}
+    .btn{background:var(--accent);color:#fff;padding:8px 12px;border-radius:8px;border:none;cursor:pointer;font-weight:600}
+    .btn.ghost{background:transparent;color:var(--accent);border:1px solid rgba(11,107,237,0.12)}
+    .small{font-size:13px;padding:6px 8px}
+    .seats{font-weight:700}
+    .modal{position:fixed;inset:0;background:rgba(3,7,18,0.45);display:flex;align-items:center;justify-content:center;padding:12px;z-index:50;opacity:0;pointer-events:none;transition:all .18s ease}
+    .modal.open{opacity:1;pointer-events:auto}
+    .modal-card{width:100%;max-width:920px;background:var(--card);border-radius:12px;padding:18px;display:grid;grid-template-columns:360px 1fr;gap:16px}
+    .modal-left img{width:100%;height:200px;border-radius:10px;object-fit:cover;margin-bottom:10px}
+    .menu-list, .reviews-list {display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto;padding-right:6px}
+    .menu-item{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;border:1px solid #f1f5f9}
+    .cuisines{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    footer{padding:28px;text-align:center;color:var(--muted)}
+    .pill{background:#f8fafc;border-radius:999px;padding:6px 10px;font-size:12px;display:inline-block}
+    /* tiny responsive tweaks */
+    @media (max-width:700px){.modal-card{grid-template-columns:1fr;border-radius:8px}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">
+      <div class="mark">DN</div>
+      <div>
+        <div style="font-weight:700">DineNow</div>
+        <div style="font-size:13px;color:var(--muted)">Find tables • See menus • Reserve</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <button class="btn ghost" id="demoDataBtn">Load demo data</button>
+      <button class="btn" id="clearBtn">Clear reservations</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="search-row">
+      <div class="card left">
+        <label for="q">Search restaurants</label>
+        <input type="search" id="q" placeholder="e.g., pizza, sushi, rooftop..." />
+      </div>
+
+      <div class="card left">
+        <label for="cuisine">Filter by cuisine</label>
+        <select id="cuisine">
+          <option value="">All cuisines</option>
+        </select>
+      </div>
+
+      <div class="card left">
+        <label for="sort">Sort</label>
+        <select id="sort">
+          <option value="recommended">Recommended</option>
+          <option value="rating">Highest rating</option>
+          <option value="seats">Most seats available</option>
+        </select>
+      </div>
+
+      <div class="card right" style="display:flex;flex-direction:column;gap:10px;align-items:flex-end;justify-content:center">
+        <div style="width:100%;display:flex;gap:8px">
+          <input type="date" id="resDate" style="flex:1" />
+          <input type="time" id="resTime" style="width:120px" />
+        </div>
+        <div style="width:100%;display:flex;gap:8px">
+          <input type="number" id="distanceKm" min="0" step="1" placeholder="Max distance km" style="flex:1" />
+          <button class="btn" id="applyFilters">Apply</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <h2 style="margin-top:0">Nearby restaurants</h2>
+        <div id="list" class="list" aria-live="polite">
+          <!-- restaurant items injected here -->
+        </div>
+        <div style="margin-top:12px;color:var(--muted);font-size:13px">Tip: this demo uses sample data. Connect to a backend or Google Places API for live results.</div>
+      </section>
+
+      <aside class="card">
+        <h3 style="margin:0 0 8px 0">Quick filters</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <button class="pill" data-filter="open">Open now</button>
+          <button class="pill" data-filter="offers">Has offers</button>
+          <button class="pill" data-filter="rating4">Rating ≥ 4</button>
+        </div>
+
+        <div style="margin-top:12px">
+          <h4 style="margin:0 0 8px 0">Your reservations</h4>
+          <div id="myReservations" style="display:flex;flex-direction:column;gap:10px"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Modal / Details -->
+  <div class="modal" id="modal">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-left">
+        <img id="modalImg" alt="restaurant image" src="" />
+        <div class="pill" id="modalDistance">0.5 km</div>
+
+        <div style="margin-top:12px">
+          <div style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+            <div>
+              <div style="font-weight:700" id="modalSeats">Seats: 0</div>
+              <div style="color:var(--muted);font-size:13px" id="modalHours">Open today 11:00 - 23:00</div>
+            </div>
+            <div>
+              <button class="btn" id="reserveBtn">Reserve</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px">
+          <strong>Special dishes</strong>
+          <div id="specials" class="cuisines"></div>
+        </div>
+
+      </div>
+
+      <div>
+        <header style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <h2 id="modalTitle" style="margin:0"></h2>
+            <div class="meta-line"><span id="modalRating">4.6</span> • <span id="modalCuisine">Italian</span> • <span id="modalPrice">$</span></div>
+          </div>
+          <div>
+            <button class="btn ghost small" id="closeModal">Close</button>
+          </div>
+        </header>
+
+        <section style="margin-top:14px">
+          <nav style="display:flex;gap:8px;margin-bottom:10px">
+            <button class="btn small ghost" data-tab="menu">Menu</button>
+            <button class="btn small ghost" data-tab="reviews">Reviews</button>
+            <button class="btn small ghost" data-tab="info">Info</button>
+          </nav>
+
+          <div id="tabContent">
+            <div id="menu" class="menu-list" style="display:block">
+              <!-- menu items -->
+            </div>
+
+            <div id="reviews" class="reviews-list" style="display:none">
+              <!-- reviews -->
+            </div>
+
+            <div id="info" style="display:none;color:var(--muted);font-size:14px">
+              <p id="modalAddress"></p>
+              <p id="modalDesc"></p>
+              <p><strong>Facilities:</strong> <span id="modalFacilities"></span></p>
+            </div>
+          </div>
+        </section>
+
+        <section style="margin-top:12px">
+          <h4 style="margin:0 0 8px 0">Make a reservation</h4>
+          <form id="reservationForm" style="display:grid;grid-template-columns:1fr 140px;gap:8px">
+            <input type="number" id="partySize" min="1" value="2" placeholder="Number of people" required />
+            <button class="btn" type="submit">Reserve</button>
+            <input type="text" id="guestName" placeholder="Your name (required)" required style="grid-column:1 / -1" />
+            <textarea id="guestNote" placeholder="Note (e.g., high chair, birthday)" style="grid-column:1 / -1"></textarea>
+          </form>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Built as a demo — connect this UI to a backend (Node/Express, Firebase, or serverless API) to power live nearby results and reservations.
+  </footer>
+
+  <script>
+    /***********************
+     * Demo data & storage *
+     ***********************/
+    const sampleRestaurants = [
+      {
+        id: 'r1',
+        name: "La Piazza (Rooftop Italian)",
+        image: "https://images.unsplash.com/photo-1541542684-4b5e4b9b6846?q=80&w=1200&auto=format&fit=crop&ixlib=rb-4.0.3&s=8f9b7b5b5c8a4e3c06b8",
+        cuisine: ["Italian", "Pizza"],
+        distanceKm: 0.6,
+        rating: 4.8,
+        seatsAvailable: 12,
+        price: "$$",
+        specials: ["Truffle Pasta", "Wood-fired Margherita"],
+        address: "12 High St, Downtown",
+        description: "Cosy rooftop with classic Italian flavors and craft cocktails.",
+        facilities: ["WiFi", "Outdoor seating"],
+        reviews: [
+          {name:"Priya",score:5,comment:"Amazing pasta and vibe."},
+          {name:"Sam",score:4,comment:"Lovely rooftop, service a bit slow."}
+        ],
+        menu: [
+          {name:"Margherita Pizza",price:8,category:"Pizza"},
+          {name:"Truffle Tagliatelle",price:18,category:"Pasta"},
+          {name:"Tiramisu",price:7,category:"Dessert"}
+        ],
+        open: true
+      },
+      {
+        id: 'r2',
+        name: "Sushi Kaze",
+        image: "https://images.unsplash.com/photo-1544025162-d76694265947?q=80&w=1200&auto=format&fit=crop&ixlib=rb-4.0.3&s=bd2a3c4db7f7b39f279f",
+        cuisine: ["Japanese", "Sushi"],
+        distanceKm: 2.1,
+        rating: 4.7,
+        seatsAvailable: 6,
+        price: "$$$",
+        specials: ["Omakase (Chef's choice)"],
+        address: "45 Marina Bay",
+        description: "Intimate sushi bar with seasonal fish and omakase.",
+        facilities: ["Reservation-only","Bar seating"],
+        reviews: [{name:"Anil",score:5,comment:"Best sushi in town."}],
+        menu: [{name:"Salmon Nigiri",price:4,category:"Sushi"},{name:"Omakase",price:70,category:"Set"}],
+        open: true
+      },
+      {
+        id: 'r3',
+        name: "Spice Route",
+        image: "https://images.unsplash.com/photo-1604908177536-7e8f29c5a2b8?q=80&w=1200&auto=format&fit=crop&ixlib=rb-4.0.3&s=ae1c0ee6b9f3c16b7f0a",
+        cuisine: ["Indian", "Street Food"],
+        distanceKm: 1.2,
+        rating: 4.4,
+        seatsAvailable: 20,
+        price: "$",
+        specials: ["Butter Chicken", "Masala Dosa"],
+        address: "Market Lane",
+        description: "Vibrant flavors from across India — quick service.",
+        facilities: ["Takeaway","Family-friendly"],
+        reviews: [{name:"Meera",score:4,comment:"Tasty and affordable."}],
+        menu: [{name:"Butter Chicken",price:9,category:"Main"},{name:"Dosa",price:5,category:"Breakfast"}],
+        open: true
+      }
+    ];
+
+    // Keys
+    const LS_RESV = "dinenow_reservations";
+    const LS_DATA = "dinenow_data";
+
+    /***********************
+     * App state & helpers *
+     ***********************/
+    let restaurants = JSON.parse(localStorage.getItem(LS_DATA)) || sampleRestaurants.slice();
+    let reservations = JSON.parse(localStorage.getItem(LS_RESV)) || [];
+
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+    function saveState(){
+      localStorage.setItem(LS_DATA, JSON.stringify(restaurants));
+      localStorage.setItem(LS_RESV, JSON.stringify(reservations));
+    }
+
+    /***********************
+     * UI population funcs *
+     ***********************/
+    const listEl = $('#list');
+    const cuisineSelect = $('#cuisine');
+
+    function populateCuisineFilter(){
+      const set = new Set();
+      restaurants.forEach(r => r.cuisine.forEach(c => set.add(c)));
+      cuisineSelect.innerHTML = '<option value="">All cuisines</option>' + [...set].map(c => `<option value="${c}">${c}</option>`).join('');
+    }
+
+    function formatKm(km){ return `${km} km`; }
+    function formatPrice(p){ return p; }
+
+    function renderList(filtered = restaurants){
+      listEl.innerHTML = '';
+      if(filtered.length === 0){
+        listEl.innerHTML = '<div style="color:var(--muted)">No restaurants found for these filters.</div>';
+        return;
+      }
+      filtered.forEach(r => {
+        const div = document.createElement('div');
+        div.className = 'rest-item';
+        div.innerHTML = `
+          <img src="${r.image}" alt="${r.name}" loading="lazy" />
+          <div class="rest-meta">
+            <h3>${r.name}</h3>
+            <div class="meta-line">
+              <span class="tag">${r.cuisine.join(', ')}</span>
+              <span>${formatKm(r.distanceKm)}</span>
+              <span>⭐ ${r.rating.toFixed(1)}</span>
+              <span class="seats">${r.seatsAvailable} seats</span>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:8px">
+              <button class="btn small viewBtn" data-id="${r.id}">View</button>
+              <button class="btn small ghost reserveQuick" data-id="${r.id}">Quick reserve</button>
+            </div>
+          </div>
+        `;
+        listEl.appendChild(div);
+      });
+      // hook buttons
+      $$('.viewBtn').forEach(b => b.onclick = () => openModal(b.dataset.id));
+      $$('.reserveQuick').forEach(b => b.onclick = () => quickReserve(b.dataset.id));
+    }
+
+    function renderReservations(){
+      const el = $('#myReservations');
+      el.innerHTML = '';
+      if(reservations.length === 0){ el.innerHTML = '<div style="color:var(--muted)">No reservations yet</div>'; return; }
+      reservations.slice().reverse().forEach(r => {
+        const rest = restaurants.find(x => x.id === r.restaurantId);
+        const row = document.createElement('div');
+        row.style.display = 'flex'; row.style.justifyContent = 'space-between'; row.style.alignItems='center';
+        row.innerHTML = `
+          <div>
+            <div style="font-weight:700">${rest ? rest.name : '—'}</div>
+            <div style="font-size:13px;color:var(--muted)">${r.date} ${r.time} • ${r.party} people</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="btn ghost small" data-id="${r.id}" data-action="details">Details</button>
+            <button class="btn small" data-id="${r.id}" data-action="cancel">Cancel</button>
+          </div>
+        `;
+        el.appendChild(row);
+      });
+
+      $$('#myReservations button').forEach(btn=>{
+        btn.onclick = e=>{
+          const id = btn.dataset.id;
+          const action = btn.dataset.action;
+          if(action === 'cancel') cancelReservation(id);
+          else {
+            const res = reservations.find(x=>x.id===id);
+            if(res) openModal(res.restaurantId, res);
+          }
+        };
+      });
+    }
+
+    /***********************
+     * Modal / details UI   *
+     ***********************/
+    const modal = $('#modal');
+    const modalImg = $('#modalImg');
+    const modalTitle = $('#modalTitle');
+    const modalRating = $('#modalRating');
+    const modalCuisine = $('#modalCuisine');
+    const modalPrice = $('#modalPrice');
+    const modalSeats = $('#modalSeats');
+    const modalDistance = $('#modalDistance');
+    const modalHours = $('#modalHours');
+    const specialsEl = $('#specials');
+    const menuEl = $('#menu');
+    const reviewsEl = $('#reviews');
+    const modalAddress = $('#modalAddress');
+    const modalDesc = $('#modalDesc');
+    const modalFacilities = $('#modalFacilities');
+
+    let activeRestaurantId = null;
+
+    function openModal(id, prefillReservation){
+      const r = restaurants.find(x=>x.id===id);
+      if(!r) return;
+      activeRestaurantId = id;
+      modalImg.src = r.image;
+      modalTitle.textContent = r.name;
+      modalRating.textContent = r.rating.toFixed(1);
+      modalCuisine.textContent = r.cuisine.join(', ');
+      modalPrice.textContent = r.price;
+      modalSeats.textContent = `Seats: ${r.seatsAvailable}`;
+      modalDistance.textContent = `${r.distanceKm} km`;
+      modalHours.textContent = r.open ? "Open now" : "Closed";
+      specialsEl.innerHTML = r.specials.map(s => `<span class="tag">${s}</span>`).join('');
+      modalAddress.textContent = r.address;
+      modalDesc.textContent = r.description;
+      modalFacilities.textContent = Array.isArray(r.facilities) ? r.facilities.join(', ') : r.facilities || '';
+
+      // menu
+      menuEl.innerHTML = r.menu.map(m => `<div class="menu-item"><div><strong>${m.name}</strong><div style="font-size:12px;color:var(--muted)">${m.category}</div></div><div style="font-weight:700">$${m.price}</div></div>`).join('');
+
+      // reviews
+      reviewsEl.innerHTML = r.reviews.map(rev => `<div style="padding:8px;border-radius:8px;border:1px solid #f3f6fb"><div style="font-weight:700">${rev.name} <span style="font-weight:600;color:var(--muted);font-size:13px">• ${rev.score}</span></div><div style="color:var(--muted);font-size:13px">${rev.comment}</div></div>`).join('');
+
+      // default tab
+      switchTab('menu');
+
+      // prefill reservation if provided
+      if(prefillReservation){
+        $('#partySize').value = prefillReservation.party;
+        $('#guestName').value = prefillReservation.name;
+        $('#resDate').value = prefillReservation.date || $('#resDate').value;
+        $('#resTime').value = prefillReservation.time || $('#resTime').value;
+      }
+
+      modal.classList.add('open');
+    }
+
+    function closeModal(){
+      modal.classList.remove('open');
+      activeRestaurantId = null;
+      $('#reservationForm').reset();
+    }
+
+    $('#closeModal').onclick = closeModal;
+    modal.onclick = (e) => { if(e.target === modal) closeModal(); };
+
+    $$('#modal [data-tab]').forEach(b=>{
+      b.onclick = ()=> {
+        $$('#modal [data-tab]').forEach(x=>x.classList.remove('active'));
+        b.classList.add('active');
+        switchTab(b.dataset.tab);
+      };
+    });
+
+    function switchTab(name){
+      ['menu','reviews','info'].forEach(t => {
+        document.getElementById(t).style.display = t === name ? 'block' : 'none';
+      });
+    }
+
+    /***********************
+     * Reservation logic    *
+     ***********************/
+    function uuid(){
+      return 'id'+Math.random().toString(36).slice(2,9);
+    }
+
+    function quickReserve(restaurantId){
+      const r = restaurants.find(x=>x.id===restaurantId);
+      if(!r) return alert('Restaurant not found');
+      if(r.seatsAvailable <= 0) return alert('No seats available');
+      const party = 2;
+      r.seatsAvailable -= party;
+      const res = {
+        id: uuid(),
+        restaurantId,
+        party,
+        name: 'Guest',
+        date: new Date().toISOString().slice(0,10),
+        time: new Date().toTimeString().slice(0,5)
+      };
+      reservations.push(res);
+      saveState();
+      renderList(applyCurrentFilters());
+      renderReservations();
+      alert('Quick reservation made for 2 people.');
+    }
+
+    function cancelReservation(id){
+      const idx = reservations.findIndex(r=>r.id===id);
+      if(idx === -1) return;
+      const res = reservations[idx];
+      // return seats
+      const rest = restaurants.find(x=>x.id===res.restaurantId);
+      if(rest) rest.seatsAvailable += Number(res.party);
+      reservations.splice(idx,1);
+      saveState();
+      renderList(applyCurrentFilters());
+      renderReservations();
+    }
+
+    $('#reservationForm').onsubmit = function(e){
+      e.preventDefault();
+      if(!activeRestaurantId) return alert('Select a restaurant first');
+      const party = Number($('#partySize').value) || 1;
+      const name = $('#guestName').value.trim();
+      const date = $('#resDate').value || new Date().toISOString().slice(0,10);
+      const time = $('#resTime').value || new Date().toTimeString().slice(0,5);
+      const note = $('#guestNote').value.trim();
+
+      const r = restaurants.find(x=>x.id===activeRestaurantId);
+      if(!r) return alert('Restaurant not found');
+      if(party > r.seatsAvailable) return alert('Not enough seats available');
+
+      const res = { id: uuid(), restaurantId: r.id, party, name, date, time, note };
+      reservations.push(res);
+      r.seatsAvailable -= party;
+      saveState();
+      renderList(applyCurrentFilters());
+      renderReservations();
+      alert(`Reservation confirmed for ${party} people at ${r.name} on ${date} ${time}.`);
+      closeModal();
+    };
+
+    /***********************
+     * Filters & search     *
+     ***********************/
+    function applyCurrentFilters(){
+      const q = $('#q').value.trim().toLowerCase();
+      const cuisine = $('#cuisine').value;
+      const sort = $('#sort').value;
+      const maxDist = Number($('#distanceKm').value) || Infinity;
+
+      let filtered = restaurants.filter(r => r.distanceKm <= maxDist);
+
+      if(cuisine) filtered = filtered.filter(r => r.cuisine.includes(cuisine));
+      if(q) filtered = filtered.filter(r => (r.name + ' ' + r.cuisine.join(' ') + ' ' + (r.description||'')).toLowerCase().includes(q));
+
+      if(sort === 'rating') filtered.sort((a,b)=>b.rating - a.rating);
+      else if(sort === 'seats') filtered.sort((a,b)=>b.seatsAvailable - a.seatsAvailable);
+      else filtered.sort((a,b)=> (a.distanceKm - b.distanceKm) || (b.rating - a.rating));
+
+      return filtered;
+    }
+
+    $('#applyFilters').onclick = ()=> {
+      renderList(applyCurrentFilters());
+    };
+
+    $('#q').addEventListener('input', () => {
+      renderList(applyCurrentFilters());
+    });
+
+    $('#sort').onchange = ()=> renderList(applyCurrentFilters());
+    $('#cuisine').onchange = ()=> renderList(applyCurrentFilters());
+
+    $('#demoDataBtn').onclick = ()=> {
+      localStorage.setItem(LS_DATA, JSON.stringify(sampleRestaurants));
+      restaurants = JSON.parse(localStorage.getItem(LS_DATA));
+      renderAll();
+    };
+
+    $('#clearBtn').onclick = ()=>{
+      if(confirm('Clear all reservations?')) {
+        reservations = [];
+        restaurants = sampleRestaurants.slice();
+        saveState();
+        renderAll();
+      }
+    };
+
+    function renderAll(){
+      populateCuisineFilter();
+      renderList(applyCurrentFilters());
+      renderReservations();
+    }
+
+    // init
+    renderAll();
+
+    // keyboard: close modal on ESC
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape') closeModal(); });
+
+    // small accessibility: trap tab when modal open (minimal)
+    document.addEventListener('focusin', (e) => {
+      if(modal.classList.contains('open') && !modal.contains(e.target)) {
+        modal.querySelector('button, input, textarea, select')?.focus();
+      }
+    });
+  </script>
+</body>
+</html>
